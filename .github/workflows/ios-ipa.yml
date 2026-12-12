@@ -12,8 +12,18 @@ jobs:
       BOORUSAMA_USE_FVM: "false"
       OUTPUT_DIR: release-artifacts/ipa
     steps:
-      - name: Check out
+      - name: Check out v4.6.3
         uses: actions/checkout@v6
+        with:
+          repository: khoadng/Boorusama
+          ref: v4.6.3
+
+      - name: Apply patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/0d00-ldnn/Boorusama/master/lib/boorus/sankaku/posts/parser.dart -o lib/boorus/sankaku/posts/parser.dart
+          curl -fsSL https://raw.githubusercontent.com/0d00-ldnn/Boorusama/master/lib/core/downloads/background/downloader.dart -o lib/core/downloads/background/downloader.dart
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2

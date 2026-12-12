@@ -62,7 +62,7 @@ class BackgroundDownloader implements DownloadService {
       // iOS: absolute sandbox paths break background_downloader's file
       // move; always save into the app Documents directory instead.
       IOSPath() => (
-        'boorusama-downloads',
+        '',
         BaseDirectory.applicationSupport,
         null,
       ),
@@ -255,7 +255,7 @@ class BackgroundDownloader implements DownloadService {
     return switch (await tryGetDownloadDirectory(fs)) {
       DownloadDirectorySuccess(:final path) =>
         Platform.isIOS
-            ? ('boorusama-downloads', BaseDirectory.applicationSupport, null)
+            ? ('', BaseDirectory.applicationSupport, null)
             : (path, BaseDirectory.root, null),
       DownloadDirectoryFailure() => (
         null,

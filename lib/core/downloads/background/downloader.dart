@@ -137,7 +137,7 @@ class BackgroundDownloader implements DownloadService {
         group: options.metadata?.group ?? FileDownloader.defaultGroup,
         requiresWiFi: options.networkConstraint.requiresWiFi,
         options: Platform.isIOS
-            ? const TaskOptions(onTaskFinished: onIOSDownloadFinished)
+            ? TaskOptions(onTaskFinished: onIOSDownloadFinished)
             : null,
       );
 

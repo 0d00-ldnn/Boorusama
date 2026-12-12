@@ -31,6 +31,10 @@ jobs:
           flutter-version-file: .fvmrc
           cache: true
 
+      - name: Install meson
+        shell: bash
+        run: brew install meson ninja
+        
       - name: Init
         shell: bash
         run: |

@@ -1,0 +1,41 @@
+name: Build iOS IPA (patched)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    name: Build IPA
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      BOORUSAMA_USE_FVM: "false"
+      OUTPUT_DIR: release-artifacts/ipa
+    steps:
+      - name: Check out
+        uses: actions/checkout@v6
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Init
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./init.sh
+
+      - name: Build IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./build.sh release github build ipa --ci --allow-dirty --output-dir "$OUTPUT_DIR" --no-codesign 2>&1 | tee "$RUNNER_TEMP/boorusama-build.log"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: boorusama-ipa-patched
+          path: ${{ env.OUTPUT_DIR }}/**
+          if-no-files-found: error

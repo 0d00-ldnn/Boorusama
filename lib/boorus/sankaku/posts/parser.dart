@@ -65,7 +65,13 @@ SankakuPost postDtoToPost(
     sankakuId: sankakuId,
     isFavorited: e.isFavorited ?? false,
     favoriteCount: e.favCount ?? 0,
-    thumbnailImageUrl: _firstNonAvif([e.previewUrl, e.sampleUrl]) ?? '',
+    thumbnailImageUrl:
+        _firstNonAvif([
+          e.previewUrl,
+          e.sampleUrl,
+          if (!(e.fileType?.startsWith('video/') ?? false)) e.fileUrl,
+        ]) ??
+        '',
     sampleImageUrl:
         _firstNonAvif([
           e.sampleUrl,

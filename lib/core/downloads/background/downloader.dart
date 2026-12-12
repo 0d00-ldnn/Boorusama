@@ -34,6 +34,9 @@ class BackgroundDownloader implements DownloadService {
 
   @override
   Future<DownloadResult> download(DownloadOptions options) async {
+    if (Platform.isIOS) {
+      return _downloadDirectlyIOS(options);
+    }
     final pathInfo = PathInfo.from(options.path);
 
     final (targetDir, baseDirectory, error) = switch (pathInfo) {
@@ -90,6 +93,71 @@ class BackgroundDownloader implements DownloadService {
       baseDirectory: baseDirectory,
       options: options,
     );
+  }
+
+  /// background_downloader cannot move finished files into Documents on
+  /// some TrollStore installs; download and write the file directly.
+  Future<DownloadResult> _downloadDirectlyIOS(
+    DownloadOptions options,
+  ) async {
+    try {
+      final dir = await fs.getDownloadPath();
+      if (dir == null) {
+        return DownloadFailure(
+          GenericDownloadError(
+            savedPath: const None(),
+            fileName: options.filename,
+            message: 'Download directory not available',
+          ),
+        );
+      }
+      final folder = options.folderName;
+      final targetDir = folder == null || folder.isEmpty
+          ? dir
+          : join(dir, folder);
+      await Directory(targetDir).create(recursive: true);
+      final targetPath = join(
+        targetDir,
+        _sanitizeFilename(options.filename),
+      );
+      if ((options.skipIfExists ?? false) &&
+          fs.fileExistsSync(targetPath)) {
+        return DownloadSkipped(
+          DownloadTaskInfo(path: targetPath, id: targetPath),
+        );
+      }
+      final client = HttpClient();
+      try {
+        final request = await client.getUrl(Uri.parse(options.url));
+        options.headers?.forEach(request.headers.set);
+        final response = await request.close();
+        if (response.statusCode != 200) {
+          return DownloadFailure(
+            GenericDownloadError(
+              savedPath: const None(),
+              fileName: options.filename,
+              message: 'HTTP ${response.statusCode}',
+            ),
+          );
+        }
+        final sink = File(targetPath).openWrite();
+        await response.pipe(sink);
+      } finally {
+        client.close();
+      }
+      return DownloadCompleted(
+        DownloadTaskInfo(path: targetPath, id: targetPath),
+        source: DownloadCompletionSource.network,
+      );
+    } catch (e) {
+      return DownloadFailure(
+        GenericDownloadError(
+          savedPath: const None(),
+          fileName: options.filename,
+          message: e.toString(),
+        ),
+      );
+    }
   }
 
   @override

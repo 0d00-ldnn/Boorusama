@@ -65,8 +65,14 @@ SankakuPost postDtoToPost(
     sankakuId: sankakuId,
     isFavorited: e.isFavorited ?? false,
     favoriteCount: e.favCount ?? 0,
-    thumbnailImageUrl: e.previewUrl ?? '',
-    sampleImageUrl: e.sampleUrl ?? '',
+    thumbnailImageUrl: _firstNonAvif([e.previewUrl, e.sampleUrl]) ?? '',
+    sampleImageUrl:
+        _firstNonAvif([
+          e.sampleUrl,
+          if (!(e.fileType?.startsWith('video/') ?? false)) e.fileUrl,
+          e.previewUrl,
+        ]) ??
+        '',
     originalImageUrl: e.fileUrl ?? '',
     rating: Rating.parse(e.rating),
     hasComment: e.hasComments ?? false,
@@ -85,7 +91,7 @@ SankakuPost postDtoToPost(
     hasSound: null,
     height: e.height?.toDouble() ?? 0,
     md5: e.md5 ?? '',
-    videoThumbnailUrl: e.previewUrl ?? '',
+    videoThumbnailUrl: _firstNonAvif([e.previewUrl, e.sampleUrl]) ?? '',
     videoUrl: e.fileUrl ?? '',
     width: e.width?.toDouble() ?? 0,
     detailedTags: detailedTags,
@@ -114,4 +120,22 @@ String? extractFileExtension(
 
   final parts = mimeType.split('/');
   return parts.length >= 2 ? '.${parts[1]}' : null;
+}
+
+
+bool _isAvifUrl(String? url) {
+  if (url == null || url.isEmpty) return false;
+  final path = Uri.tryParse(url)?.path ?? url;
+  return path.toLowerCase().endsWith('.avif');
+}
+
+/// iOS < 16 cannot decode AVIF; prefer a non-AVIF variant when available.
+String? _firstNonAvif(List<String?> urls) {
+  for (final url in urls) {
+    if (url != null && url.isNotEmpty && !_isAvifUrl(url)) return url;
+  }
+  for (final url in urls) {
+    if (url != null && url.isNotEmpty) return url;
+  }
+  return null;
 }

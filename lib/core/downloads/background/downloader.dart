@@ -58,8 +58,9 @@ class BackgroundDownloader implements DownloadService {
       AndroidSdCardStorage(:final path) ||
       AndroidOtherStorage(:final path) => (path, BaseDirectory.root, null),
 
-      // iOS/Desktop - allow custom paths
-      IOSPath(:final path) ||
+      // iOS: absolute sandbox paths break background_downloader's file
+      // move; always save into the app Documents directory instead.
+      IOSPath() => ('', BaseDirectory.applicationDocuments, null),
       DesktopPath(:final path) => (path, BaseDirectory.root, null),
 
       // Invalid cases - return errors
@@ -240,11 +241,10 @@ class BackgroundDownloader implements DownloadService {
   Future<(String?, BaseDirectory, DownloadError?)>
   _getDefaultDirectory() async {
     return switch (await tryGetDownloadDirectory(fs)) {
-      DownloadDirectorySuccess(:final path) => (
-        path,
-        BaseDirectory.root,
-        null,
-      ),
+      DownloadDirectorySuccess(:final path) =>
+        Platform.isIOS
+            ? ('', BaseDirectory.applicationDocuments, null)
+            : (path, BaseDirectory.root, null),
       DownloadDirectoryFailure() => (
         null,
         BaseDirectory.applicationDocuments,

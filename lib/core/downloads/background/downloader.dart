@@ -6,6 +6,7 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:cache_manager/cache_manager.dart';
 import 'package:foundation/foundation.dart';
 import 'package:path/path.dart';
+import 'package:path_provider/path_provider.dart';
 
 // Project imports:
 import '../../../foundation/filesystem.dart';
@@ -34,9 +35,6 @@ class BackgroundDownloader implements DownloadService {
 
   @override
   Future<DownloadResult> download(DownloadOptions options) async {
-    if (Platform.isIOS) {
-      return _downloadDirectlyIOS(options);
-    }
     final pathInfo = PathInfo.from(options.path);
 
     final (targetDir, baseDirectory, error) = switch (pathInfo) {
@@ -63,7 +61,11 @@ class BackgroundDownloader implements DownloadService {
 
       // iOS: absolute sandbox paths break background_downloader's file
       // move; always save into the app Documents directory instead.
-      IOSPath() => ('', BaseDirectory.applicationDocuments, null),
+      IOSPath() => (
+        'boorusama-downloads',
+        BaseDirectory.applicationSupport,
+        null,
+      ),
       DesktopPath(:final path) => (path, BaseDirectory.root, null),
 
       // Invalid cases - return errors
@@ -93,71 +95,6 @@ class BackgroundDownloader implements DownloadService {
       baseDirectory: baseDirectory,
       options: options,
     );
-  }
-
-  /// background_downloader cannot move finished files into Documents on
-  /// some TrollStore installs; download and write the file directly.
-  Future<DownloadResult> _downloadDirectlyIOS(
-    DownloadOptions options,
-  ) async {
-    try {
-      final dir = await fs.getDownloadPath();
-      if (dir == null) {
-        return DownloadFailure(
-          GenericDownloadError(
-            savedPath: const None(),
-            fileName: options.filename,
-            message: 'Download directory not available',
-          ),
-        );
-      }
-      final folder = options.folderName;
-      final targetDir = folder == null || folder.isEmpty
-          ? dir
-          : join(dir, folder);
-      await Directory(targetDir).create(recursive: true);
-      final targetPath = join(
-        targetDir,
-        _sanitizeFilename(options.filename),
-      );
-      if ((options.skipIfExists ?? false) &&
-          fs.fileExistsSync(targetPath)) {
-        return DownloadSkipped(
-          DownloadTaskInfo(path: targetPath, id: targetPath),
-        );
-      }
-      final client = HttpClient();
-      try {
-        final request = await client.getUrl(Uri.parse(options.url));
-        options.headers?.forEach(request.headers.set);
-        final response = await request.close();
-        if (response.statusCode != 200) {
-          return DownloadFailure(
-            GenericDownloadError(
-              savedPath: const None(),
-              fileName: options.filename,
-              message: 'HTTP ${response.statusCode}',
-            ),
-          );
-        }
-        final sink = File(targetPath).openWrite();
-        await response.pipe(sink);
-      } finally {
-        client.close();
-      }
-      return DownloadCompleted(
-        DownloadTaskInfo(path: targetPath, id: targetPath),
-        source: DownloadCompletionSource.network,
-      );
-    } catch (e) {
-      return DownloadFailure(
-        GenericDownloadError(
-          savedPath: const None(),
-          fileName: options.filename,
-          message: e.toString(),
-        ),
-      );
-    }
   }
 
   @override
@@ -199,6 +136,9 @@ class BackgroundDownloader implements DownloadService {
         headers: options.headers,
         group: options.metadata?.group ?? FileDownloader.defaultGroup,
         requiresWiFi: options.networkConstraint.requiresWiFi,
+        options: Platform.isIOS
+            ? const TaskOptions(onTaskFinished: onIOSDownloadFinished)
+            : null,
       );
 
       SidecarStore? sidecars;
@@ -217,7 +157,11 @@ class BackgroundDownloader implements DownloadService {
               ...?options.metadata?.toJson(),
               'sidecarId': task.taskId,
             }).toJsonString(),
-            options: TaskOptions(onTaskFinished: onBackgroundSidecarFinished),
+            options: TaskOptions(
+              onTaskFinished: Platform.isIOS
+                  ? onIOSDownloadFinished
+                  : onBackgroundSidecarFinished,
+            ),
           );
         }
       }
@@ -311,7 +255,7 @@ class BackgroundDownloader implements DownloadService {
     return switch (await tryGetDownloadDirectory(fs)) {
       DownloadDirectorySuccess(:final path) =>
         Platform.isIOS
-            ? ('', BaseDirectory.applicationDocuments, null)
+            ? ('boorusama-downloads', BaseDirectory.applicationSupport, null)
             : (path, BaseDirectory.root, null),
       DownloadDirectoryFailure() => (
         null,
@@ -459,4 +403,28 @@ class TaskErrorAdapter implements HttpError {
   Uri get requestUri => Uri.tryParse(_update.task.url) ?? Uri();
   @override
   String? get message => _update.exception?.description;
+}
+
+
+/// iOS: background_downloader cannot move finished files into Documents on
+/// some TrollStore installs, so downloads land in applicationSupport and
+/// are copied into Documents here. This keeps background download and
+/// progress reporting while making the file visible in the Files app.
+@pragma('vm:entry-point')
+Future<void> onIOSDownloadFinished(TaskStatusUpdate update) async {
+  if (update.status == TaskStatus.complete) {
+    try {
+      final srcPath = await update.task.filePath();
+      final docs = await getApplicationDocumentsDirectory();
+      final destPath = join(docs.path, basename(srcPath));
+      await Directory(docs.path).create(recursive: true);
+      await File(srcPath).copy(destPath);
+      await onBackgroundSidecarFinished(update);
+      await File(srcPath).delete();
+      return;
+    } catch (_) {
+      // Fall through to sidecar handling; file remains in app support.
+    }
+  }
+  await onBackgroundSidecarFinished(update);
 }

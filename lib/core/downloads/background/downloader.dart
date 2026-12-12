@@ -418,7 +418,13 @@ Future<void> onIOSDownloadFinished(TaskStatusUpdate update) async {
       final docs = await getApplicationDocumentsDirectory();
       final destPath = join(docs.path, basename(srcPath));
       await Directory(docs.path).create(recursive: true);
-      await File(srcPath).copy(destPath);
+      try {
+        await File(srcPath).copy(destPath);
+      } catch (_) {
+        final subDir = Directory(join(docs.path, 'downloads'));
+        await subDir.create(recursive: true);
+        await File(srcPath).copy(join(subDir.path, basename(srcPath)));
+      }
       await onBackgroundSidecarFinished(update);
       await File(srcPath).delete();
       return;

@@ -135,13 +135,29 @@ bool _isAvifUrl(String? url) {
   return path.toLowerCase().endsWith('.avif');
 }
 
-/// iOS < 16 cannot decode AVIF; prefer a non-AVIF variant when available.
+bool _isVideoUrl(String? url) {
+  if (url == null || url.isEmpty) return false;
+  final path = (Uri.tryParse(url)?.path ?? url).toLowerCase();
+  return path.endsWith('.mp4') ||
+      path.endsWith('.webm') ||
+      path.endsWith('.mov') ||
+      path.endsWith('.zip');
+}
+
+/// Pick a still-image URL the image widget can actually show: skip video
+/// previews (loading them as images downloads the whole clip and fails)
+/// and skip AVIF, which iOS < 16 cannot decode.
 String? _firstNonAvif(List<String?> urls) {
   for (final url in urls) {
-    if (url != null && url.isNotEmpty && !_isAvifUrl(url)) return url;
+    if (url != null &&
+        url.isNotEmpty &&
+        !_isAvifUrl(url) &&
+        !_isVideoUrl(url)) {
+      return url;
+    }
   }
   for (final url in urls) {
-    if (url != null && url.isNotEmpty) return url;
+    if (url != null && url.isNotEmpty && !_isVideoUrl(url)) return url;
   }
   return null;
 }

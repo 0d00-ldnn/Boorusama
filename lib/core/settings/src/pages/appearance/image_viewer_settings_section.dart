@@ -280,6 +280,7 @@ class _VideoEngineSelectorSheet extends ConsumerWidget {
           context.t.settings.image_viewer.video.engine.mpv_description,
         VideoPlayerEngine.webview =>
           context.t.settings.image_viewer.video.engine.webview_description,
+        VideoPlayerEngine.external => '用系统默认的本地播放器打开视频',
       },
       onChanged: onChanged,
     );

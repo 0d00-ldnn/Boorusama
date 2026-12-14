@@ -6,7 +6,8 @@ enum VideoPlayerEngine {
   videoPlayerPlugin,
   mdk,
   mpv,
-  webview;
+  webview,
+  external;
 
   factory VideoPlayerEngine.parse(dynamic value) => switch (value) {
     'auto' || '0' || 0 => auto,
@@ -14,6 +15,7 @@ enum VideoPlayerEngine {
     'mdk' || '2' || 2 => mdk,
     'mpv' || '3' || 3 => mpv,
     'webview' || '4' || 4 => webview,
+    'external' || '5' || 5 => external,
     _ => defaultValue,
   };
 
@@ -29,6 +31,7 @@ enum VideoPlayerEngine {
       auto,
       mdk,
       mpv,
+      external,
     ],
     TargetPlatform.fuchsia => [],
   };

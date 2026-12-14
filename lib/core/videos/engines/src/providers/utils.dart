@@ -30,6 +30,7 @@ BooruPlayer createBooruPlayer({
   VideoPlayerEngine.mpv => MediaKitBooruPlayer(
     wakelock: Wakelock(),
   ),
+  VideoPlayerEngine.external ||
   VideoPlayerEngine.auto ||
   VideoPlayerEngine.videoPlayerPlugin ||
   VideoPlayerEngine.mdk => VideoPlayerBooruPlayer(
@@ -54,5 +55,6 @@ class VideoEngineUtils {
     VideoPlayerEngine.mdk => 'MDK',
     VideoPlayerEngine.mpv => 'MPV',
     VideoPlayerEngine.webview => 'WebView',
+    VideoPlayerEngine.external => '本地播放器',
   };
 }

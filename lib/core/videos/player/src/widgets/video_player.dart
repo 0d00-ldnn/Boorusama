@@ -15,6 +15,7 @@ import 'package:kurumi/material.dart';
 import '../../../../../foundation/filesystem.dart';
 import '../../../../../foundation/loggers.dart';
 import '../../../../../foundation/platform.dart';
+import '../../../../../foundation/url_launcher.dart';
 import '../../../../configs/config/providers.dart';
 import '../../../../images/booru_image.dart';
 import '../../../engines/providers.dart';
@@ -115,9 +116,14 @@ class _BooruVideoState extends ConsumerState<BooruVideo> {
   @override
   void initState() {
     super.initState();
-    if (widget.shouldInitialize) {
+    if (widget.shouldInitialize && _resolvedEngine != VideoPlayerEngine.external) {
       _initializePlayer();
     }
+  }
+
+  Future<void> _openExternal() async {
+    final launcher = ref.read(externalUrlLauncherProvider);
+    await launchExternalUrlString(widget.url, launcher: launcher);
   }
 
   @override
@@ -140,7 +146,7 @@ class _BooruVideoState extends ConsumerState<BooruVideo> {
       _isDisposing = false;
       _error = null;
 
-      if (widget.shouldInitialize) {
+      if (widget.shouldInitialize && _resolvedEngine != VideoPlayerEngine.external) {
         _initializePlayer();
       }
     } else if (widget.shouldInitialize != oldWidget.shouldInitialize &&
@@ -513,6 +519,32 @@ class _BooruVideoState extends ConsumerState<BooruVideo> {
 
   @override
   Widget build(BuildContext context) {
+    if (_resolvedEngine == VideoPlayerEngine.external) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.thumbnailUrl case final url?)
+              Flexible(
+                child: Consumer(
+                  builder: (_, ref, _) => BooruImage(
+                    config: ref.watchConfigAuth,
+                    borderRadius: BorderRadius.zero,
+                    aspectRatio: widget.aspectRatio,
+                    imageUrl: url,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _openExternal,
+              icon: const Icon(Icons.open_in_new),
+              label: const Text('用本地播放器打开'),
+            ),
+          ],
+        ),
+      );
+    }
     return Center(
       child: switch (_currentState) {
         VideoPlayerReady(
@@ -531,11 +563,13 @@ class _BooruVideoState extends ConsumerState<BooruVideo> {
           title: context.t.video_player.engine_not_supported,
           subtitle: context.t.video_player.change_video_player_engine_request,
           onOpenSettings: widget.onOpenSettings,
+          onOpenExternal: _openExternal,
         ),
         VideoPlayerError(:final error) => VideoPlayerErrorContainer(
           title: error,
           subtitle: context.t.video_player.change_video_player_engine_suggest,
           onOpenSettings: widget.onOpenSettings,
+          onOpenExternal: _openExternal,
         ),
         VideoPlayerLoadingWithThumbnail(
           :final thumbnailUrl,

@@ -11,5 +11,6 @@ extension VideoPlayerEngineTranslated on VideoPlayerEngine {
     VideoPlayerEngine.mdk => 'mdk',
     VideoPlayerEngine.mpv => 'mpv',
     VideoPlayerEngine.webview => 'webview',
+    VideoPlayerEngine.external => '本地播放器',
   };
 }

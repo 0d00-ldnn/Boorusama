@@ -8,12 +8,14 @@ class VideoPlayerErrorContainer extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onOpenSettings,
+    this.onOpenExternal,
     super.key,
   });
 
   final String? title;
   final String? subtitle;
   final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenExternal;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +51,13 @@ class VideoPlayerErrorContainer extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 12),
+          if (onOpenExternal case final cb?) ...[
+            FilledButton(
+              onPressed: cb,
+              child: const Text('用本地播放器打开'),
+            ),
+            const SizedBox(height: 8),
+          ],
           if (onOpenSettings case final cb?)
             FilledButton(
               onPressed: cb,
